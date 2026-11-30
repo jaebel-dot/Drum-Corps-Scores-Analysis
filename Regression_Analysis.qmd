@@ -1,0 +1,170 @@
+---
+title: "Regression Analysis"
+format: pdf
+editor: visual
+---
+
+## Packages
+
+```{r}
+#| message: false
+#| warning: false
+library(DBI)
+library(RSQLite)
+library(tidyverse)
+library(knitr)
+```
+
+# Does brass or percussion proficiency have more of an input on general effect in modern drum corps?
+
+## Introduction
+
+This project uses the *Drum Corps International Scores (2013–2025)* dataset compiled by Patrick W. Glenn, stored in an SQLite database. The dataset contains historical caption and sub-caption judging scores from Drum Corps International (DCI) competitions across multiple seasons.
+
+In modern Drum Corps International, one of the biggest determining factors to total score is the General Effect Caption, making up the largest percentage of total score of any caption. The General Effect (GE) judge is responsible for adjudicating an ensemble based on the overall artistic and emotional impact of a corps’ production. There are two musical sections in a drum corps, brass and percussion, and this analysis investigates the relationship between those and the GE 2 score results, the sector of general effect judged off a musical background. All scores are out of 20 total points.
+
+\newpage
+
+## Data Cleaning
+
+```{r}
+con <- dbConnect(RSQLite::SQLite(), "dci-scores.db")
+
+caption_scores <- dbReadTable(con, "caption_scores")
+
+df_corps_results <- dbReadTable(con, "corps_competition_results")
+
+World_Class_Results <- df_corps_results |>
+  filter(division_name == "World Class") |>
+  filter(corps_name %in% c(
+    "The Academy",
+    "Blue Devils",
+    "Blue Knights",
+    "Blue Stars",
+    "Bluecoats",
+    "Boston Crusaders",
+    "Carolina Crown",
+    "The Cavaliers",
+    "Colts",
+    "Crossmen",
+    "Genesis",
+    "Madison Scouts",
+    "Mandarins",
+    "Music City",
+    "Pacific Crest",
+    "Phantom Regiment",
+    "Santa Clara Vanguard",
+    "Seattle Cascades",
+    "Spirit of Atlanta",
+    "Troopers"  # Select Corps as desired
+  ))
+
+joined_data <- inner_join(
+  World_Class_Results,
+  caption_scores,
+  by = c("corps_key", "competition_slug")
+) |>
+  filter(event_name %in% c(
+    "DCI World Championship Finals",
+    "DCI World Championships World Class Finals", 
+    "DCI World Championship World Class Finals",
+     "DCI World Championships Finals"
+  ))
+
+ge2_scores <- joined_data |>
+  filter(caption_name == "General Effect 2")
+
+perc_data <- joined_data |>
+  filter(caption_name == "Music - Percussion") |>
+  inner_join(ge2_scores, by = c("corps_key", "competition_slug")) 
+
+brass_data <- joined_data |>
+  filter(caption_name == "Music - Brass") |>
+  inner_join(ge2_scores, by = c("corps_key", "competition_slug")) 
+  
+```
+
+\newpage
+
+## Why I am interested in this question
+
+As a drum corps percussionist myself, I wanted to explore how the different musical sections of a corps actually translate into overall competitive success. In modern DCI, the General Effect (GE) caption makes up the largest percentage of a corps' total score, and GE 2 specifically evaluates general effect through a musical lens. Because both brass and percussion contribute to the musical product, I was curious whether one section carries more weight than the other when it comes to influencing GE 2 scores at World Class Finals.
+
+```{r}
+
+perc_data |> 
+  ggplot(aes(x = score.x, y = score.y)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+  labs(
+    x = "Percussion Score",
+    y = "General Effect 2 Score",
+    title = "Percussion Effect on GE 2 Score"
+  )
+
+brass_data |> 
+  ggplot(aes(x = score.x, y = score.y)) +
+  geom_point() +
+  geom_smooth(method = "lm") +
+   labs(
+    x = "Brass Score",
+    y = "General Effect 2 Score",
+    title = "Brass Score Effect on GE 2 Score"
+  )
+
+perc_slope <- coef(lm(score.y ~ score.x, data = perc_data))["score.x"]
+brass_slope <- coef(lm(score.y ~ score.x, data = brass_data))["score.x"]
+
+perc_slope
+brass_slope
+
+```
+
+Individually, we can see that both captions follow a strong upward trend compared to GE 2 scores, with brass having a slightly steeper slope.
+
+\newpage
+
+## Regression Tables
+
+```{r}
+
+# 1. Individual Slopes & R-squared (Tightness of Fit)
+perc_fit  <- lm(score.y ~ score.x, data = perc_data)
+brass_fit <- lm(score.y ~ score.x, data = brass_data)
+
+# 2. Head-to-Head Multiple Regression (Holding each section constant)
+combined_finals <- inner_join(
+  brass_data |> select(corps_key, competition_slug, brass = score.x, ge2 = score.y),
+  perc_data  |> select(corps_key, competition_slug, perc = score.x),
+  by = c("corps_key", "competition_slug")
+)
+
+multi_fit <- lm(ge2 ~ brass + perc, data = combined_finals)
+
+
+perc_table <- summary(perc_fit)$coefficients
+rownames(perc_table) <- c("Intercept", "Percussion Score")
+kable(
+  perc_table,
+  digits = 3,
+  caption = "Simple Regression: Percussion vs. GE 2 (R² = 0.674)"
+)
+
+
+brass_table <- summary(brass_fit)$coefficients
+rownames(brass_table) <- c("Intercept", "Brass Score")
+kable(
+  brass_table,
+  digits = 3,
+  caption = "Simple Regression: Brass vs. GE 2 (R² = 0.871)"
+)
+
+
+multi_table <- summary(multi_fit)$coefficients
+rownames(multi_table) <- c("Intercept", "Brass Score", "Percussion Score")
+kable(
+  multi_table,
+  digits = 3,
+  caption = "Multiple Regression: Brass + Percussion vs. GE 2 (R² = 0.900)"
+)
+```
