@@ -2,6 +2,8 @@
 title: "Regression Analysis"
 format: pdf
 editor: visual
+author: Jonathan Ebel
+bibliography: "references.bib"
 ---
 
 ## Packages
@@ -19,7 +21,7 @@ library(knitr)
 
 ## Introduction
 
-This project uses the *Drum Corps International Scores (2013–2025)* dataset compiled by Patrick W. Glenn, stored in an SQLite database. The dataset contains historical caption and sub-caption judging scores from Drum Corps International (DCI) competitions across multiple seasons.
+This project uses the *Drum Corps International Scores (2013–2025)* dataset compiled by Patrick W. Glenn, stored in an SQLite database. The dataset contains historical caption and sub-caption judging scores from Drum Corps International (DCI) competitions across multiple seasons [@glenn2026dci].
 
 In modern Drum Corps International, one of the biggest determining factors to total score is the General Effect Caption, making up the largest percentage of total score of any caption. The General Effect (GE) judge is responsible for adjudicating an ensemble based on the overall artistic and emotional impact of a corps’ production. There are two musical sections in a drum corps, brass and percussion, and this analysis investigates the relationship between those and the GE 2 score results, the sector of general effect judged off a musical background. All scores are out of 20 total points.
 
@@ -28,7 +30,8 @@ In modern Drum Corps International, one of the biggest determining factors to to
 ## Data Cleaning
 
 ```{r}
-con <- dbConnect(RSQLite::SQLite(), "dci-scores.db")
+con <- dbConnect(RSQLite::SQLite(), 
+"C:\\Users\\Jonat\\Documents\\ST 115 Files\\Drum-Corps-Scores-Analysis\\data\\dci-scores.db")
 
 caption_scores <- dbReadTable(con, "caption_scores")
 
@@ -168,3 +171,11 @@ kable(
   caption = "Multiple Regression: Brass + Percussion vs. GE 2 (R² = 0.900)"
 )
 ```
+
+### Conclusion
+
+Across 123 World Class Finals performances, a multiple linear regression model shows that Brass proficiency is the primary driver of General Effect 2. Holding the opposing section constant, Brass carries an independent partial slope of $0.795$ compared to Percussion's $0.173$, indicating that hornline excellence carries roughly 4.6 times the scoring weight on General Effect 2. This suggests that a corps striving for overall success may want to emphasize a strong brass performance.
+
+\newpage
+
+# References
